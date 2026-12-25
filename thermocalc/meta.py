@@ -2,7 +2,7 @@
 
 APP_NAME = "ThermoCalc"
 APP_SUBTITLE = "Thermodynamic process calculator"
-APP_VERSION = "2.3"
+APP_VERSION = "2.4"
 APP_AUTHOR = "Josip Labetic"
 APP_YEAR = "2026"
 APP_CREDITS = "Developed with the assistance of Perplexity AI"
