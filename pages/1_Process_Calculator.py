@@ -3,7 +3,11 @@ import io
 
 import streamlit as st
 
-from thermocalc.gases import COMMON_GAS_TABLE, get_gas_object
+from thermocalc.gases import (
+    COMMON_GAS_TABLE,
+    get_gas_object,
+    get_reference_properties,
+)
 from thermocalc.plots import PLOT_TYPES, make_figure
 from thermocalc.processes import (
     PROCESSES,
@@ -12,6 +16,11 @@ from thermocalc.processes import (
     solve_process,
 )
 from thermocalc.report import build_csv_rows, format_report
+from thermocalc.schematic import (
+    exponent_note,
+    make_small_figure,
+    schematic_process_data,
+)
 from thermocalc.units import bar_to_kpa, cm3_to_m3
 
 st.set_page_config(page_title="Process calculator", layout="wide")
@@ -40,6 +49,58 @@ with st.sidebar:
         n_input = st.number_input("Polytropic exponent n", 0.01, 50.0, 1.3, 0.01)
     else:
         st.caption("Exponent n is fixed by the process.")
+
+    # Load the gas: properties are shown here and the simplified
+    # diagrams appear in the main area
+    if st.button("Load gas properties", type="primary", use_container_width=True):
+        try:
+            properties = get_reference_properties(load_gas(gas_id), 300.0)
+            st.session_state["gas_info"] = {"gas_id": gas_id, **properties}
+        except Exception as error:
+            st.session_state.pop("gas_info", None)
+            st.error(str(error))
+
+    gas_info = st.session_state.get("gas_info")
+
+    if gas_info:
+        st.markdown(
+            f"**Loaded gas: {gas_info['gas_id']}**  \n"
+            f"R = {gas_info['R']:.5f} kJ/(kg K)  \n"
+            f"M = {gas_info['mw']:.5f} kg/kmol  \n"
+            f"cp = {gas_info['cp']:.5f} kJ/(kg K) @ 300 K  \n"
+            f"cv = {gas_info['cv']:.5f} kJ/(kg K) @ 300 K  \n"
+            f"gamma = {gas_info['gamma']:.5f} @ 300 K  \n"
+            f"{exponent_note(process)}"
+        )
+
+        if gas_info["gas_id"] != gas_id:
+            st.warning(
+                "The selected gas is not the loaded gas. "
+                "Press Load gas properties again."
+            )
+    else:
+        st.caption("Press Load gas properties to load the gas data.")
+
+# ---- Simplified process visualization ----
+st.subheader("Process visualization (simplified)")
+
+gas_info = st.session_state.get("gas_info")
+
+if gas_info:
+    sketch = schematic_process_data(
+        process, reversibility, gas_info["gamma"], n_user=n_input,
+    )
+    col_pv, col_ts = st.columns(2)
+    with col_pv:
+        st.pyplot(make_small_figure(sketch, "p-V"))
+    with col_ts:
+        st.pyplot(make_small_figure(sketch, "T-s"))
+    st.caption(
+        "Schematic sketch of the selected process for the loaded gas. "
+        "The calculated diagrams appear after Calculate state values."
+    )
+else:
+    st.info("Press Load gas properties (left) to show the simplified p-V and T-s diagrams.")
 
 # ---- 2. Known state values ----
 st.subheader("2. Known state values (leave unknown fields empty)")
